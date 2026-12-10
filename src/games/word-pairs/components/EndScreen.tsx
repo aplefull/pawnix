@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 // STORE
 import { restartGame } from '../store';
 // COMPONENTS
-import { Button, Gif, Panel } from '@components';
+import { Button, Panel, Reaction } from '@components';
 // UTILS
 import { logger } from '@utils';
 import { isGoalReached } from '../utils';
@@ -44,7 +44,7 @@ export const EndScreen = ({ score, target }: TEndScreenProps) => {
       <p className={styles.finalScore}>
         {score}/{target} points
       </p>
-      <Gif isWinner={isWin} />
+      <Reaction isWinner={isWin} />
       <Button size="lg" fullWidth disabled={restarting} onClick={handleRestart}>
         Rematch
       </Button>

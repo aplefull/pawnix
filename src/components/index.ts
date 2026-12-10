@@ -6,5 +6,5 @@ export * from './JoinRoom';
 export * from './NameField';
 export * from './NamePrompt';
 export * from './Routes';
-export * from './Gif';
+export * from './Reaction';
 export * from './WaitingPanel';

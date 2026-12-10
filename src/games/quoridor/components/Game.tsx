@@ -2,7 +2,7 @@
 import { useNavigate } from 'react-router';
 import { useShallow } from 'zustand/shallow';
 // COMPONENTS
-import { Button, Gif, Panel, WaitingPanel } from '@components';
+import { Button, Panel, Reaction, WaitingPanel } from '@components';
 import { PlayerBar } from './PlayerBar';
 import { Playfield } from './Playfield';
 // STORE
@@ -39,7 +39,7 @@ const EndScreen = ({ winner, player }: TEndScreenProps) => {
       <Panel className={styles.endScreen}>
         <h2 className={styles.result}>{isWinner ? 'You won!' : 'You lost'}</h2>
         <p className={styles.resultText}>{isWinner ? 'Nicely done, congrats!' : "You'll get it next time..."}</p>
-        <Gif isWinner={isWinner} />
+        <Reaction isWinner={isWinner} />
         <Button size="lg" fullWidth onClick={handleRestart}>
           Rematch
         </Button>

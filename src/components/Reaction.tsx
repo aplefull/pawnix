@@ -1,21 +1,21 @@
 // LIBRARIES
 import { memo, useMemo, useState } from 'react';
 // UTILS
-import { getRandomGif } from '@utils';
+import { getRandomReaction } from '@utils';
 // COMPONENTS
 import { Spinner } from '@components';
 // STYLES
-import styles from '@styles/components/gif.module.scss';
+import styles from '@styles/components/reaction.module.scss';
 
-type TGifProps = {
+type TReactionProps = {
   isWinner: boolean;
 };
 
-export const Gif = memo(({ isWinner }: TGifProps) => {
+export const Reaction = memo(({ isWinner }: TReactionProps) => {
   const [loading, setLoading] = useState(true);
 
   const altText = isWinner ? 'You won!' : 'You lost!';
-  const src = useMemo(() => getRandomGif(isWinner), [isWinner]);
+  const src = useMemo(() => getRandomReaction(isWinner), [isWinner]);
 
   const handleLoad = () => {
     setLoading(false);

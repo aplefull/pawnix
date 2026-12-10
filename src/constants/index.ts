@@ -1,2 +1,2 @@
 export * from './constants';
-export * from './constants.gifs';
+export * from './constants.reactions';

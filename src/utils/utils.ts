@@ -1,5 +1,5 @@
 // CONSTANTS
-import { gifs } from '@constants';
+import { REACTIONS } from '@constants';
 
 export const notNull = <T>(value: T | null): value is T => {
   return value !== null;
@@ -20,6 +20,6 @@ export const shuffle = <T>(array: readonly T[]) => {
   return result;
 };
 
-export const getRandomGif = (isWinner: boolean) => {
-  return isWinner ? sample(gifs.win) : sample(gifs.lose);
+export const getRandomReaction = (isWinner: boolean) => {
+  return sample(isWinner ? REACTIONS.win : REACTIONS.lose);
 };
