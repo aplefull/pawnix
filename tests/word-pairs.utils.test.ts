@@ -23,9 +23,9 @@ describe('word pairs logic', () => {
     }
   });
 
-  it('has 50 unique words in every list', () => {
+  it('has 150 unique words in every list', () => {
     for (const list of Object.values(WORDS).flatMap(({ nouns, adjectives }) => [nouns, adjectives])) {
-      expect(new Set(list).size).toBe(50);
+      expect(new Set(list).size).toBe(150);
     }
   });
 
