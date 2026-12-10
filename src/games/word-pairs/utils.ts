@@ -31,16 +31,17 @@ export const dealWords = (language: Language) => {
   };
 };
 
-export const createInitialState = (language: Language, totalRounds: number): GameState => {
+export const createInitialState = (language: Language, totalRounds: number, target: number): GameState => {
   return {
     language,
     totalRounds,
+    target,
     round: 1,
     phase: PHASES.MATCHING,
     matcher: SEATS[0],
     ...dealWords(language),
     guess: null,
-    scores: { One: 0, Two: 0 },
+    score: 0,
     scored: false,
   };
 };
@@ -50,16 +51,22 @@ export const countCorrect = (pairing: number[], guess: number[]) => {
 };
 
 export const getScoredState = (state: GameState, pairing: number[]): Partial<GameState> => {
-  const guesser = getGuesser(state);
-
   return {
-    scores: { ...state.scores, [guesser]: state.scores[guesser] + countCorrect(pairing, state.guess ?? []) },
+    score: state.score + countCorrect(pairing, state.guess ?? []),
     scored: true,
   };
 };
 
+export const isGoalReached = ({ score, target }: Pick<GameState, 'score' | 'target'>) => {
+  return score >= target;
+};
+
+export const isLastRound = (state: Pick<GameState, 'round' | 'totalRounds' | 'score' | 'target'>) => {
+  return state.round >= state.totalRounds || isGoalReached(state);
+};
+
 export const getNextRoundState = (state: GameState): Partial<GameState> => {
-  if (state.round >= state.totalRounds) {
+  if (isLastRound(state)) {
     return { phase: PHASES.FINISHED };
   }
 
@@ -74,5 +81,5 @@ export const getNextRoundState = (state: GameState): Partial<GameState> => {
 };
 
 export const getRematchState = (state: GameState) => {
-  return createInitialState(state.language, state.totalRounds);
+  return createInitialState(state.language, state.totalRounds, state.target);
 };

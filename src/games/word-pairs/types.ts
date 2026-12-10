@@ -7,18 +7,17 @@ export type Language = keyof typeof LANGUAGES;
 
 export type Phase = (typeof PHASES)[keyof typeof PHASES];
 
-export type Scores = Record<Seat, number>;
-
 export type GameState = {
   language: Language;
   totalRounds: number;
+  target: number;
   round: number;
   phase: Phase;
   matcher: Seat;
   nouns: string[];
   adjectives: string[];
   guess: number[] | null;
-  scores: Scores;
+  score: number;
   scored: boolean;
 };
 

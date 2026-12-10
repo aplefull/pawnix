@@ -8,6 +8,8 @@ import {
   getNextRoundState,
   getRematchState,
   getScoredState,
+  isGoalReached,
+  isLastRound,
 } from '../src/games/word-pairs/utils';
 import { WORDS } from '../src/games/word-pairs/words';
 
@@ -35,39 +37,71 @@ describe('word pairs logic', () => {
     expect(countCorrect([2, 0, 4, 1, 3], [0, 1, 2, 3, 4])).toBe(0);
   });
 
-  it('adds the correct pairs to the guesser and marks the round scored', () => {
-    const state = { ...createInitialState('en', 4), phase: 'reveal' as const, guess: [2, 0, 4, 3, 1] };
+  it('adds the correct pairs to the team score and marks the round scored', () => {
+    const state = { ...createInitialState('en', 4, 12), phase: 'reveal' as const, guess: [2, 0, 4, 3, 1], score: 4 };
 
-    expect(getScoredState(state, [2, 0, 4, 1, 3])).toEqual({ scores: { One: 0, Two: 3 }, scored: true });
+    expect(getScoredState(state, [2, 0, 4, 1, 3])).toEqual({ score: 7, scored: true });
   });
 
-  it('swaps roles and deals new words for the next round without touching scores', () => {
+  it('swaps roles and deals new words for the next round without touching the score', () => {
     const state = {
-      ...createInitialState('en', 4),
+      ...createInitialState('en', 4, 12),
       phase: 'reveal' as const,
       guess: [2, 0, 4, 3, 1],
-      scores: { One: 0, Two: 3 },
+      score: 3,
       scored: true,
     };
     const next = getNextRoundState(state);
 
     expect(next).toMatchObject({ phase: 'matching', round: 2, matcher: 'Two', guess: null, scored: false });
-    expect(next.scores).toBeUndefined();
+    expect(next.score).toBeUndefined();
     expect(next.nouns).toHaveLength(5);
   });
 
   it('finishes after the last round without dealing again', () => {
     const state = {
-      ...createInitialState('ru', 2),
+      ...createInitialState('ru', 2, 6),
       round: 2,
       matcher: 'Two' as const,
       phase: 'reveal' as const,
       guess: [0, 1, 2, 3, 4],
-      scores: { One: 5, Two: 4 },
+      score: 4,
       scored: true,
     };
 
+    expect(isLastRound(state)).toBe(true);
     expect(getNextRoundState(state)).toEqual({ phase: 'finished' });
+  });
+
+  it('finishes early once the goal is reached', () => {
+    const state = {
+      ...createInitialState('en', 6, 12),
+      round: 3,
+      phase: 'reveal' as const,
+      guess: [0, 1, 2, 3, 4],
+      score: 12,
+      scored: true,
+    };
+
+    expect(isGoalReached(state)).toBe(true);
+    expect(getNextRoundState(state)).toEqual({ phase: 'finished' });
+    expect(isLastRound({ ...state, score: 11 })).toBe(false);
+  });
+
+  it('counts the points of the last round before finishing', () => {
+    const lastReveal = {
+      ...createInitialState('en', 2, 6),
+      round: 2,
+      matcher: 'Two' as const,
+      phase: 'reveal' as const,
+      guess: [0, 1, 2, 3, 4],
+      score: 3,
+    };
+    const scored = { ...lastReveal, ...getScoredState(lastReveal, [0, 1, 2, 4, 3]) };
+
+    expect(scored.score).toBe(6);
+    expect(isGoalReached(scored)).toBe(true);
+    expect(getNextRoundState(scored)).toEqual({ phase: 'finished' });
   });
 
   it('encodes live picks and hides the matcher pairs', () => {
@@ -78,8 +112,16 @@ describe('word pairs logic', () => {
   });
 
   it('keeps the settings for a rematch', () => {
-    const rematch = getRematchState({ ...createInitialState('ru', 6), round: 6, phase: 'finished' });
+    const rematch = getRematchState({ ...createInitialState('ru', 6, 24), round: 6, score: 20, phase: 'finished' });
 
-    expect(rematch).toMatchObject({ language: 'ru', totalRounds: 6, round: 1, phase: 'matching', matcher: 'One' });
+    expect(rematch).toMatchObject({
+      language: 'ru',
+      totalRounds: 6,
+      target: 24,
+      score: 0,
+      round: 1,
+      phase: 'matching',
+      matcher: 'One',
+    });
   });
 });

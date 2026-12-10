@@ -18,13 +18,14 @@ const PAIRING = [2, 0, 4, 1, 3];
 const INITIAL_STATE = {
   language: 'en',
   totalRounds: 4,
+  target: 12,
   round: 1,
   phase: 'matching',
   matcher: 'One',
   nouns: NOUNS,
   adjectives: ADJECTIVES,
   guess: null,
-  scores: { One: 0, Two: 0 },
+  score: 0,
   scored: false,
 };
 
@@ -91,20 +92,31 @@ describe('creating a room', () => {
   it('accepts a fresh game in either language', async () => {
     await assertSucceeds(setDoc(room('alice'), newRoom()));
     await env.clearFirestore();
-    await assertSucceeds(setDoc(room('alice'), newRoom({ language: 'ru', totalRounds: 10 })));
+    await assertSucceeds(setDoc(room('alice'), newRoom({ language: 'ru', totalRounds: 10, target: 40 })));
+  });
+
+  it('only accepts goals of two to four points per round', async () => {
+    await assertSucceeds(setDoc(room('alice'), newRoom({ target: 8 })));
+    await env.clearFirestore();
+    await assertSucceeds(setDoc(room('alice'), newRoom({ target: 16 })));
+    await env.clearFirestore();
+    await assertFails(setDoc(room('alice'), newRoom({ target: 4 })));
+    await assertFails(setDoc(room('alice'), newRoom({ target: 20 })));
+    await assertFails(setDoc(room('alice'), newRoom({ target: 13 })));
+    await assertFails(setDoc(room('alice'), newRoom({ totalRounds: 10, target: 12 })));
   });
 
   it('rejects unknown languages and odd or out-of-range round counts', async () => {
     await assertFails(setDoc(room('alice'), newRoom({ language: 'de' })));
-    await assertFails(setDoc(room('alice'), newRoom({ totalRounds: 3 })));
-    await assertFails(setDoc(room('alice'), newRoom({ totalRounds: 12 })));
+    await assertFails(setDoc(room('alice'), newRoom({ totalRounds: 3, target: 9 })));
+    await assertFails(setDoc(room('alice'), newRoom({ totalRounds: 12, target: 36 })));
   });
 
-  it('rejects games that do not start at round one with empty scores', async () => {
+  it('rejects games that do not start at round one with no points', async () => {
     await assertFails(setDoc(room('alice'), newRoom({ round: 2 })));
     await assertFails(setDoc(room('alice'), newRoom({ phase: 'guessing' })));
     await assertFails(setDoc(room('alice'), newRoom({ matcher: 'Two' })));
-    await assertFails(setDoc(room('alice'), newRoom({ scores: { One: 5, Two: 0 } })));
+    await assertFails(setDoc(room('alice'), newRoom({ score: 5 })));
     await assertFails(setDoc(room('alice'), newRoom({ guess: PAIRING })));
     await assertFails(setDoc(room('alice'), newRoom({ extra: true })));
   });
@@ -200,7 +212,7 @@ describe('guessing', () => {
   it('rejects malformed guesses and extra changes', async () => {
     await assertFails(play('bob', { phase: 'reveal', guess: [0, 0, 0, 0, 0] }));
     await assertFails(play('bob', { phase: 'reveal' }));
-    await assertFails(play('bob', { phase: 'reveal', guess: PAIRING, scores: { One: 0, Two: 5 } }));
+    await assertFails(play('bob', { phase: 'reveal', guess: PAIRING, score: 5 }));
   });
 });
 
@@ -212,30 +224,34 @@ describe('scoring', () => {
   });
 
   it('lets either player score the revealed round once', async () => {
-    await assertSucceeds(play('bob', { scores: { One: 0, Two: 3 }, scored: true }));
-    await assertFails(play('alice', { scores: { One: 0, Two: 6 }, scored: true }));
+    await assertSucceeds(play('bob', { score: 3, scored: true }));
+    await assertFails(play('alice', { score: 6, scored: true }));
 
     await seed(revealed);
-    await assertSucceeds(play('alice', { scores: { One: 0, Two: 3 }, scored: true }));
+    await assertSucceeds(play('alice', { score: 3, scored: true }));
   });
 
-  it('only lets the guesser gain zero to five points', async () => {
-    await assertFails(play('alice', { scores: { One: 1, Two: 3 }, scored: true }));
-    await assertFails(play('alice', { scores: { One: 0, Two: 6 }, scored: true }));
-    await assertFails(play('alice', { scores: { One: 0, Two: -1 }, scored: true }));
-    await assertSucceeds(play('alice', { scores: { One: 0, Two: 0 }, scored: true }));
+  it('only lets the team gain zero to five points', async () => {
+    await seed({ ...revealed, score: 4 });
+    await assertFails(play('alice', { score: 10, scored: true }));
+    await assertFails(play('alice', { score: 3, scored: true }));
+    await assertFails(play('alice', { score: 5.5, scored: true }));
+    await assertSucceeds(play('alice', { score: 4, scored: true }));
+
+    await seed({ ...revealed, score: 4 });
+    await assertSucceeds(play('alice', { score: 9, scored: true }));
   });
 
   it('requires marking the round scored and nothing else', async () => {
-    await assertFails(play('alice', { scores: { One: 0, Two: 3 } }));
-    await assertFails(play('alice', { scores: { One: 0, Two: 3 }, scored: true, guess: PAIRING }));
+    await assertFails(play('alice', { score: 3 }));
+    await assertFails(play('alice', { score: 3, scored: true, guess: PAIRING }));
   });
 
   it('does not allow scoring before the reveal or by outsiders', async () => {
-    await assertFails(play('carol', { scores: { One: 0, Two: 3 }, scored: true }));
+    await assertFails(play('carol', { score: 3, scored: true }));
 
     await seed({ phase: 'guessing' }, { One: { round: 1, pairing: PAIRING } });
-    await assertFails(play('alice', { scores: { One: 0, Two: 3 }, scored: true }));
+    await assertFails(play('alice', { score: 3, scored: true }));
   });
 });
 
@@ -250,7 +266,7 @@ describe('next round', () => {
     scored: false,
   };
 
-  const scoredReveal = { phase: 'reveal', guess: [2, 0, 4, 3, 1], scores: { One: 0, Two: 3 }, scored: true };
+  const scoredReveal = { phase: 'reveal', guess: [2, 0, 4, 3, 1], score: 3, scored: true };
 
   beforeEach(async () => {
     await seed(scoredReveal, { One: { round: 1, pairing: PAIRING } });
@@ -263,12 +279,12 @@ describe('next round', () => {
   });
 
   it('waits until the round is scored', async () => {
-    await seed({ ...scoredReveal, scores: { One: 0, Two: 0 }, scored: false });
+    await seed({ ...scoredReveal, score: 0, scored: false });
     await assertFails(play('alice', nextRound));
   });
 
-  it('does not touch scores', async () => {
-    await assertFails(play('alice', { ...nextRound, scores: { One: 0, Two: 8 } }));
+  it('does not touch the score', async () => {
+    await assertFails(play('alice', { ...nextRound, score: 8 }));
   });
 
   it('requires swapped roles, a new round number, a clean guess and an unscored round', async () => {
@@ -289,18 +305,27 @@ describe('next round', () => {
       matcher: 'Two',
       phase: 'reveal',
       guess: PAIRING,
-      scores: { One: 11, Two: 4 },
+      score: 10,
       scored: true,
     });
     await assertFails(play('alice', { ...nextRound, round: 5, matcher: 'One' }));
-    await assertFails(play('alice', { phase: 'finished', scores: { One: 12, Two: 4 } }));
+    await assertFails(play('alice', { phase: 'finished', score: 12 }));
     await assertSucceeds(play('alice', { phase: 'finished' }));
   });
 
-  it('does not finish early or before scoring', async () => {
+  it('finishes as soon as the team reaches the goal', async () => {
+    await seed({ ...scoredReveal, round: 3, score: 13 });
+    await assertFails(play('alice', { ...nextRound, round: 4, matcher: 'Two' }));
+    await assertSucceeds(play('alice', { phase: 'finished' }));
+  });
+
+  it('does not finish before the goal or the last round, or before scoring', async () => {
     await assertFails(play('alice', { phase: 'finished' }));
 
-    await seed({ round: 4, matcher: 'Two', phase: 'reveal', guess: PAIRING, scores: { One: 6, Two: 4 } });
+    await seed({ ...scoredReveal, round: 3, score: 11 });
+    await assertFails(play('alice', { phase: 'finished' }));
+
+    await seed({ round: 4, matcher: 'Two', phase: 'reveal', guess: PAIRING, score: 10 });
     await assertFails(play('alice', { phase: 'finished' }));
   });
 });
@@ -312,7 +337,7 @@ describe('rematch', () => {
       matcher: 'Two',
       phase: 'finished',
       guess: PAIRING,
-      scores: { One: 11, Two: 4 },
+      score: 15,
       scored: true,
     });
     await assertSucceeds(updateDoc(room('bob'), { state: INITIAL_STATE }));
@@ -327,10 +352,11 @@ describe('rematch', () => {
       matcher: 'Two',
       phase: 'finished',
       guess: PAIRING,
-      scores: { One: 11, Two: 4 },
+      score: 15,
       scored: true,
     });
     await assertFails(updateDoc(room('alice'), { state: { ...INITIAL_STATE, language: 'ru' } }));
-    await assertFails(updateDoc(room('alice'), { state: { ...INITIAL_STATE, totalRounds: 2 } }));
+    await assertFails(updateDoc(room('alice'), { state: { ...INITIAL_STATE, totalRounds: 2, target: 6 } }));
+    await assertFails(updateDoc(room('alice'), { state: { ...INITIAL_STATE, target: 8 } }));
   });
 });

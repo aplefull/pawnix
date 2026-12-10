@@ -6,7 +6,7 @@ import { resetRoomState, updateRoomState, updateRoomStateWithSecret } from '@ser
 import { logger } from '@utils';
 import { createInitialState, getNextRoundState, getRematchState, getScoredState } from './utils';
 // CONSTANTS
-import { DEFAULT_ROUNDS, PHASES, SEATS } from './constants';
+import { DEFAULT_POINTS_PER_ROUND, DEFAULT_ROUNDS, PHASES, SEATS } from './constants';
 // TYPES
 import type { GameState, Seat, Secret } from './types';
 
@@ -20,7 +20,7 @@ type WordPairsView = GameState & {
 
 const EMPTY_SEATS: Seats = { One: null, Two: null };
 
-const FALLBACK_STATE = createInitialState('en', DEFAULT_ROUNDS);
+const FALLBACK_STATE = createInitialState('en', DEFAULT_ROUNDS, DEFAULT_ROUNDS * DEFAULT_POINTS_PER_ROUND);
 
 const toView = ({ roomId, seat, room, synced }: RoomStore): WordPairsView => ({
   synced,

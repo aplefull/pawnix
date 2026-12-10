@@ -15,7 +15,7 @@ import { RevealList } from './RevealList';
 import { Scoreboard } from './Scoreboard';
 // UTILS
 import { isRoomFull, logger, notNull } from '@utils';
-import { countCorrect, decodePicks, encodePicks, getOtherSeat } from '../utils';
+import { countCorrect, decodePicks, encodePicks, getOtherSeat, isLastRound } from '../utils';
 // CONSTANTS
 import { PHASES, WORDS_PER_ROUND } from '../constants';
 // TYPES
@@ -30,6 +30,8 @@ type TRoundProps = {
   names: Seats;
   round: number;
   totalRounds: number;
+  score: number;
+  target: number;
   phase: Phase;
   matcher: Seat;
   nouns: string[];
@@ -48,6 +50,8 @@ const Round = ({
   names,
   round,
   totalRounds,
+  score,
+  target,
   phase,
   matcher,
   nouns,
@@ -178,7 +182,7 @@ const Round = ({
   }
 
   const correct = countCorrect(secret.pairing, guess);
-  const isLastRound = round >= totalRounds;
+  const isFinalRound = isLastRound({ round, totalRounds, score, target });
 
   return (
     <Panel className={styles.table}>
@@ -196,7 +200,7 @@ const Round = ({
       />
       {error && <p className={styles.error}>{error}</p>}
       <Button size="lg" fullWidth disabled={!scored || submitting} onClick={handleNextRound}>
-        {isLastRound ? 'See results' : 'Next round'}
+        {isFinalRound ? 'See results' : 'Next round'}
       </Button>
     </Panel>
   );
@@ -211,18 +215,19 @@ export const Game = () => {
       names: state.names,
       round: state.round,
       totalRounds: state.totalRounds,
+      score: state.score,
+      target: state.target,
       phase: state.phase,
       matcher: state.matcher,
       nouns: state.nouns,
       adjectives: state.adjectives,
       guess: state.guess,
-      scores: state.scores,
       scored: state.scored,
       synced: state.synced,
     }))
   );
 
-  const { roomId, seat, players, names, round, totalRounds, phase, matcher, scores } = view;
+  const { roomId, seat, players, names, round, totalRounds, score, target, phase, matcher } = view;
 
   const isWaiting = !isRoomFull(players);
   const activeSeat = phase === PHASES.MATCHING ? matcher : phase === PHASES.GUESSING ? getOtherSeat(matcher) : null;
@@ -239,7 +244,7 @@ export const Game = () => {
     }
 
     if (phase === PHASES.FINISHED) {
-      return <EndScreen seat={seat} names={names} scores={scores} />;
+      return <EndScreen score={score} target={target} />;
     }
 
     return <Round key={`${round}-${phase}`} {...view} roomId={roomId} />;
@@ -250,9 +255,10 @@ export const Game = () => {
       <Scoreboard
         round={round}
         totalRounds={totalRounds}
+        score={score}
+        target={target}
         players={players}
         names={names}
-        scores={scores}
         seat={seat}
         activeSeat={isWaiting ? null : activeSeat}
       />
