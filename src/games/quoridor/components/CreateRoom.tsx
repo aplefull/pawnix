@@ -1,31 +1,40 @@
+// LIBRARIES
+import { useState } from 'react';
 // GAMES
 import type { TCreateRoomProps } from '@games';
 // COMPONENTS
-import { Pawn } from './Pawn';
+import { Button, SegmentedControl } from '@components';
+import { ColorPicker } from './ColorPicker';
+// UTILS
+import { createInitialState, getStoredColor, pickFreeColor, storeColor } from '../colors';
 // CONSTANTS
-import { INITIAL_GAME_STATE, PLAYER_NAMES, PLAYERS } from '../constants';
+import { PLAYERS } from '../constants';
 // TYPES
-import type { Player } from '../types';
+import type { PawnColor, Player } from '../types';
 // STYLES
 import styles from '@styles/games/quoridor/create-room.module.scss';
 
+const ORDER_CHOICES = [
+  { value: PLAYERS.PLAYER_1, label: 'First' },
+  { value: PLAYERS.PLAYER_2, label: 'Second' },
+] as const;
+
 export const CreateRoom = ({ onCreate }: TCreateRoomProps) => {
-  const handlePlayerSelect = (seat: Player) => () => {
-    onCreate({ seat, state: INITIAL_GAME_STATE });
+  const [color, setColor] = useState<PawnColor>(() => pickFreeColor(getStoredColor(), null));
+  const [seat, setSeat] = useState<Player>(PLAYERS.PLAYER_1);
+
+  const handleCreate = () => {
+    storeColor(color);
+    onCreate({ seat, state: createInitialState(seat, color) });
   };
 
   return (
-    <>
-      <p className={styles.hint}>Pick your pawn</p>
-      <div className={styles.pawnChoice}>
-        {[PLAYERS.PLAYER_1, PLAYERS.PLAYER_2].map((value) => (
-          <button key={value} type="button" className={styles.pawnOption} onClick={handlePlayerSelect(value)}>
-            <Pawn player={value} className={styles.pawnPreview} />
-            <span className={styles.pawnName}>{PLAYER_NAMES[value]}</span>
-            <span className={styles.pawnOrder}>{value === PLAYERS.PLAYER_1 ? 'Moves first' : 'Moves second'}</span>
-          </button>
-        ))}
-      </div>
-    </>
+    <div className={styles.settings}>
+      <ColorPicker label="Pick your pawn" value={color} onChange={setColor} />
+      <SegmentedControl label="Move" options={ORDER_CHOICES} value={seat} onChange={setSeat} />
+      <Button size="lg" fullWidth onClick={handleCreate}>
+        Create room
+      </Button>
+    </div>
   );
 };

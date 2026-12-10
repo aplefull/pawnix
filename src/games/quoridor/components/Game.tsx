@@ -1,14 +1,18 @@
 // LIBRARIES
+import cx from 'clsx';
+import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { useShallow } from 'zustand/shallow';
 // COMPONENTS
-import { Button, Panel, Reaction, WaitingPanel } from '@components';
+import { Button, Panel, Reaction, Spinner, WaitingPanel } from '@components';
+import { ColorPrompt } from './ColorPrompt';
 import { PlayerBar } from './PlayerBar';
 import { Playfield } from './Playfield';
 // STORE
 import { restartGame, useQuoridor } from '../store';
 // UTILS
 import { getOpponent, isCurrentPlayerTurn } from '../utils';
+import { getDisplayColors } from '../colors';
 // CONSTANTS
 import { PLAYERS } from '../constants';
 // TYPES
@@ -52,8 +56,9 @@ const EndScreen = ({ winner, player }: TEndScreenProps) => {
 };
 
 export const Game = () => {
-  const { winner, turn, player, players, names, roomId, playerOneWallsLeft, playerTwoWallsLeft } = useQuoridor(
+  const { winner, turn, player, players, names, colors, roomId, playerOneWallsLeft, playerTwoWallsLeft } = useQuoridor(
     useShallow((state) => ({
+      colors: state.colors,
       winner: state.winner,
       turn: state.turn,
       player: state.player,
@@ -65,21 +70,30 @@ export const Game = () => {
     }))
   );
 
-  const isWaiting = !players.One || !players.Two;
-
   const opponent = getOpponent(player);
+  const isWaiting = !players.One || !players.Two;
+  const isPickingOwnColor = !isWaiting && colors[player] === null;
+  const isOpponentPickingColor = !isWaiting && colors[opponent] === null;
+  const isReady = !isWaiting && !isPickingOwnColor && !isOpponentPickingColor;
+
+  const displayColors = getDisplayColors(colors);
+  const pawnStyle = {
+    '--pawn-one': `var(--pawn-${displayColors.One})`,
+    '--pawn-two': `var(--pawn-${displayColors.Two})`,
+  } as CSSProperties;
+
   const ownWalls = player === PLAYERS.PLAYER_1 ? playerOneWallsLeft : playerTwoWallsLeft;
   const opponentWalls = player === PLAYERS.PLAYER_1 ? playerTwoWallsLeft : playerOneWallsLeft;
   const isYourTurn = isCurrentPlayerTurn(turn, player);
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} style={pawnStyle}>
       <PlayerBar
         player={opponent}
         uid={players[opponent]}
         name={names[opponent]}
         isYou={false}
-        isActive={!isWaiting && !winner && !isYourTurn}
+        isActive={isReady && !winner && !isYourTurn}
         wallsLeft={opponentWalls}
       />
       <div className={styles.board}>
@@ -89,6 +103,19 @@ export const Game = () => {
             <WaitingPanel roomId={roomId} />
           </div>
         )}
+        {isPickingOwnColor && (
+          <div className={styles.overlay}>
+            <ColorPrompt taken={colors[opponent]} />
+          </div>
+        )}
+        {!isPickingOwnColor && isOpponentPickingColor && (
+          <div className={styles.overlay}>
+            <Panel className={cx(styles.prompt, styles.waiting)}>
+              <p className={styles.promptText}>{names[opponent] ?? 'Your opponent'} is picking a pawn...</p>
+              <Spinner />
+            </Panel>
+          </div>
+        )}
         {winner && <EndScreen winner={winner} player={player} />}
       </div>
       <PlayerBar
@@ -96,7 +123,7 @@ export const Game = () => {
         uid={players[player]}
         name={names[player]}
         isYou
-        isActive={!isWaiting && !winner && isYourTurn}
+        isActive={isReady && !winner && isYourTurn}
         wallsLeft={ownWalls}
       />
     </div>

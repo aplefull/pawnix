@@ -16,11 +16,11 @@
   }
 
   &.goal-one {
-    background-color: color-mix(in srgb, var(--color-player-one) 8%, var(--color-cell));
+    background-color: color-mix(in srgb, var(--pawn-one) 10%, var(--color-cell));
   }
 
   &.goal-two {
-    background-color: color-mix(in srgb, var(--color-player-two) 10%, var(--color-cell));
+    background-color: color-mix(in srgb, var(--pawn-two) 10%, var(--color-cell));
   }
 }
 
@@ -43,9 +43,9 @@
 }
 
 .hint-one {
-  background-color: var(--color-player-one);
+  background-color: var(--pawn-one);
 }
 
 .hint-two {
-  background-color: var(--color-player-two);
+  background-color: var(--pawn-two);
 }

@@ -107,28 +107,54 @@ service cloud.firestore {
           && isGameUpdate(players, resource.data.state, request.resource.data.state);
       }
 
-      function quoridorInitialState() {
-        return {
-          'walls': [],
-          'playerOnePos': { 'row': 16, 'col': 8 },
-          'playerTwoPos': { 'row': 0, 'col': 8 },
-          'playerOneWallsLeft': 10,
-          'playerTwoWallsLeft': 10,
-          'turn': 'One',
-          'winner': null
-        };
+      function quoridorBoardKeys() {
+        return ['walls', 'playerOnePos', 'playerTwoPos', 'playerOneWallsLeft', 'playerTwoWallsLeft', 'turn', 'winner'];
       }
 
-      function quoridorIsInitial(state) {
-        return state == quoridorInitialState();
+      function quoridorIsInitialBoard(state) {
+        return state.walls == []
+          && state.playerOnePos == { 'row': 16, 'col': 8 }
+          && state.playerTwoPos == { 'row': 0, 'col': 8 }
+          && state.playerOneWallsLeft == 10
+          && state.playerTwoWallsLeft == 10
+          && state.turn == 'One'
+          && state.winner == null;
+      }
+
+      function quoridorColors() {
+        return ['ivory', 'teal', 'sky', 'violet', 'rose', 'coral', 'lime', 'silver'];
+      }
+
+      function quoridorIsSeatColor(data, seat) {
+        return data.players[seat] == null
+          ? data.state.colors[seat] == null
+          : data.state.colors[seat] in quoridorColors();
       }
 
       function quoridorIsNewRoom(data) {
-        return quoridorIsInitial(data.state);
+        return data.state.keys().hasOnly(quoridorBoardKeys().concat(['colors']))
+          && data.state.keys().hasAll(quoridorBoardKeys().concat(['colors']))
+          && quoridorIsInitialBoard(data.state)
+          && hasSeats(data.state.colors, ['One', 'Two'])
+          && quoridorIsSeatColor(data, 'One')
+          && quoridorIsSeatColor(data, 'Two');
       }
 
       function quoridorOpponentOf(seat) {
         return seat == 'One' ? 'Two' : 'One';
+      }
+
+      function quoridorIsPickingColor(players, before, after) {
+        let seat = players.One == uid() ? 'One' : 'Two';
+        let changed = after.colors.diff(before.colors);
+
+        return after.diff(before).affectedKeys().hasOnly(['colors'])
+          && changed.addedKeys().size() == 0
+          && changed.removedKeys().size() == 0
+          && changed.changedKeys().hasOnly([seat])
+          && before.colors[seat] == null
+          && after.colors[seat] in quoridorColors()
+          && after.colors[seat] != after.colors[quoridorOpponentOf(seat)];
       }
 
       function quoridorPosKey(seat) {
@@ -190,11 +216,15 @@ service cloud.firestore {
       }
 
       function quoridorIsRestart(before, after) {
-        return before.winner != null && quoridorIsInitial(after);
+        return before.winner != null
+          && after.diff(before).affectedKeys().hasOnly(quoridorBoardKeys())
+          && quoridorIsInitialBoard(after);
       }
 
       function quoridorIsUpdate(players, before, after) {
-        return quoridorIsTurn(players, before, after) || quoridorIsRestart(before, after);
+        return quoridorIsTurn(players, before, after)
+          || quoridorIsRestart(before, after)
+          || quoridorIsPickingColor(players, before, after);
       }
 
       function wordPairsStateKeys() {

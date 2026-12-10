@@ -156,10 +156,10 @@
 }
 
 .correct {
-  border-color: color-mix(in srgb, var(--color-player-two) 45%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
 
   .verdict {
-    color: var(--color-player-two);
+    color: var(--color-success);
   }
 }
 

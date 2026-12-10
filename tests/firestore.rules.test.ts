@@ -31,6 +31,8 @@ const INITIAL_GAME = {
   winner: null,
 };
 
+const COLORS = { One: 'ivory', Two: 'teal' };
+
 let env: RulesTestEnvironment;
 
 const db = (uid: string) => env.authenticatedContext(uid).firestore();
@@ -40,13 +42,18 @@ const expiresIn = (days: number) => Timestamp.fromMillis(Date.now() + days * DAY
 const namesFor = (players: Record<string, string | null>) =>
   Object.fromEntries(Object.entries(players).map(([seat, uid]) => [seat, uid && uid[0].toUpperCase() + uid.slice(1)]));
 
+const colorsFor = (players: Record<string, string | null>) =>
+  Object.fromEntries(Object.entries(COLORS).map(([seat, color]) => [seat, players[seat] ? color : null]));
+
+const freshState = (players: Record<string, string | null>) => ({ ...INITIAL_GAME, colors: colorsFor(players) });
+
 const seed = (players: Record<string, string | null>, state: Record<string, unknown> = {}) =>
   env.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), 'rooms', ROOM_ID), {
       game: 'quoridor',
       players,
       names: namesFor(players),
-      state: { ...INITIAL_GAME, ...state },
+      state: { ...freshState(players), ...state },
       createdAt: new Date(),
       expiresAt: expiresIn(7),
     });
@@ -94,7 +101,7 @@ describe('creating a room', () => {
     game: 'quoridor',
     players,
     names: namesFor(players),
-    state: INITIAL_GAME,
+    state: freshState(players),
     createdAt: serverTimestamp(),
     expiresAt: expiresIn(7),
     ...overrides,
@@ -130,10 +137,26 @@ describe('creating a room', () => {
   it('rejects rooms that do not start from the initial position', async () => {
     const players = { One: 'alice', Two: null };
 
-    await assertFails(setDoc(room('alice'), newRoom(players, { state: { ...INITIAL_GAME, playerOneWallsLeft: 20 } })));
-    await assertFails(setDoc(room('alice'), newRoom(players, { state: { ...INITIAL_GAME, turn: 'Two' } })));
-    await assertFails(setDoc(room('alice'), newRoom(players, { state: { ...INITIAL_GAME, extra: true } })));
+    await assertFails(
+      setDoc(room('alice'), newRoom(players, { state: { ...freshState(players), playerOneWallsLeft: 20 } }))
+    );
+    await assertFails(setDoc(room('alice'), newRoom(players, { state: { ...freshState(players), turn: 'Two' } })));
+    await assertFails(setDoc(room('alice'), newRoom(players, { state: { ...freshState(players), extra: true } })));
     await assertFails(setDoc(room('alice'), newRoom(players, { extra: true })));
+  });
+
+  it('requires a palette color for the creator and none for the empty seat', async () => {
+    const players = { One: 'alice', Two: null };
+    const withColors = (colors: unknown) => newRoom(players, { state: { ...INITIAL_GAME, colors } });
+
+    await assertSucceeds(setDoc(room('alice'), withColors({ One: 'violet', Two: null })));
+    await env.clearFirestore();
+    await assertFails(setDoc(room('alice'), newRoom(players, { state: INITIAL_GAME })));
+    await assertFails(setDoc(room('alice'), withColors({ One: null, Two: null })));
+    await assertFails(setDoc(room('alice'), withColors({ One: 'gold', Two: null })));
+    await assertFails(setDoc(room('alice'), withColors({ One: 'ivory', Two: 'teal' })));
+    await assertFails(setDoc(room('alice'), withColors({ One: 'ivory' })));
+    await assertFails(setDoc(room('alice'), withColors({ One: 'ivory', Two: null, Three: null })));
   });
 
   it('requires server creation time and an expiry within a week', async () => {
@@ -321,28 +344,68 @@ describe('placing walls', () => {
   });
 });
 
+describe('picking a color', () => {
+  beforeEach(async () => {
+    await seedGame({ colors: { One: 'ivory', Two: null } });
+  });
+
+  it('lets the player who joined pick a free color once', async () => {
+    await assertSucceeds(play('bob', { colors: { One: 'ivory', Two: 'violet' } }));
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: 'lime' } }));
+  });
+
+  it("rejects the opponent's color and colors outside the palette", async () => {
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: 'ivory' } }));
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: 'gold' } }));
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: '#ff0000' } }));
+  });
+
+  it("does not let anyone change the other player's color or a color already picked", async () => {
+    await assertFails(play('bob', { colors: { One: 'sky', Two: 'teal' } }));
+    await assertFails(play('alice', { colors: { One: 'sky', Two: null } }));
+    await assertFails(play('alice', { colors: { One: 'ivory', Two: 'teal' } }));
+  });
+
+  it('rejects outsiders and extra changes', async () => {
+    await assertFails(play('carol', { colors: { One: 'ivory', Two: 'teal' } }));
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: 'teal' }, turn: 'Two' }));
+    await assertFails(play('bob', { colors: { One: 'ivory', Two: 'teal', Three: 'sky' } }));
+  });
+});
+
 describe('restarting', () => {
   const finished = { playerOnePos: { row: 0, col: 8 }, playerOneWallsLeft: 7, turn: 'Two', winner: 'One' };
 
-  it('lets either player reset a finished game', async () => {
+  it('lets either player reset a finished game and keeps the colors', async () => {
     await seedGame(finished);
-    await assertSucceeds(updateDoc(room('bob'), { state: INITIAL_GAME }));
+    await assertSucceeds(play('bob', INITIAL_GAME));
   });
 
   it('does not allow resetting a game in progress', async () => {
     await seedGame({ playerOnePos: { row: 10, col: 8 } });
-    await assertFails(updateDoc(room('alice'), { state: INITIAL_GAME }));
+    await assertFails(play('alice', INITIAL_GAME));
   });
 
   it('does not let outsiders reset or players change seats while resetting', async () => {
     await seedGame(finished);
-    await assertFails(updateDoc(room('carol'), { state: INITIAL_GAME }));
-    await assertFails(updateDoc(room('alice'), { state: INITIAL_GAME, 'players.Two': 'carol' }));
+    await assertFails(play('carol', INITIAL_GAME));
+    await assertFails(
+      updateDoc(room('alice'), {
+        ...Object.fromEntries(Object.entries(INITIAL_GAME).map(([key, value]) => [`state.${key}`, value])),
+        'players.Two': 'carol',
+      })
+    );
   });
 
   it('requires a full reset', async () => {
     await seedGame(finished);
-    await assertFails(updateDoc(room('alice'), { state: { ...INITIAL_GAME, playerOneWallsLeft: 7 } }));
+    await assertFails(play('alice', { ...INITIAL_GAME, playerOneWallsLeft: 7 }));
+  });
+
+  it('does not allow changing colors while resetting', async () => {
+    await seedGame(finished);
+    await assertFails(play('alice', { ...INITIAL_GAME, colors: { One: 'sky', Two: 'teal' } }));
+    await assertFails(updateDoc(room('alice'), { state: INITIAL_GAME }));
   });
 });
 

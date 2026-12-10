@@ -24,6 +24,22 @@
   border-radius: var(--radius-lg);
 }
 
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(100%, 360px);
+
+  &.waiting {
+    align-items: center;
+    text-align: center;
+  }
+}
+
+.prompt-text {
+  font-weight: 600;
+}
+
 .end-screen {
   display: flex;
   flex-direction: column;

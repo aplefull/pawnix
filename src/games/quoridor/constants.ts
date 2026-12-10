@@ -1,5 +1,5 @@
 // TYPES
-import type { GameState, Players } from './types';
+import type { BoardState, PawnColor, Player, Players } from './types';
 
 export const ELEMENTS = {
   TILE: 'tile',
@@ -13,10 +13,14 @@ export const PLAYERS = {
   PLAYER_2: 'Two',
 } as const;
 
-export const PLAYER_NAMES = {
-  [PLAYERS.PLAYER_1]: 'Ivory',
-  [PLAYERS.PLAYER_2]: 'Teal',
-} as const;
+export const PAWN_COLORS = ['ivory', 'teal', 'sky', 'violet', 'rose', 'coral', 'lime', 'silver'] as const;
+
+export const DEFAULT_COLORS: Record<Player, PawnColor> = {
+  [PLAYERS.PLAYER_1]: 'ivory',
+  [PLAYERS.PLAYER_2]: 'teal',
+};
+
+export const PAWN_COLOR_STORAGE_KEY = 'quoridor-pawn-color';
 
 export const WALLS_PER_PLAYER = 10;
 
@@ -86,7 +90,7 @@ export const PLAYFIELD_SIZE = PLAYFIELD_INITIAL_STATE.length - 1;
 
 export const EMPTY_SEATS: Players = { [PLAYERS.PLAYER_1]: null, [PLAYERS.PLAYER_2]: null };
 
-export const INITIAL_GAME_STATE: GameState = {
+export const INITIAL_BOARD_STATE: BoardState = {
   walls: [],
   playerOnePos: { row: PLAYFIELD_SIZE, col: 8 },
   playerTwoPos: { row: 0, col: 8 },

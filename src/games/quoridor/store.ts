@@ -1,14 +1,14 @@
 // STORE
 import { type RoomStore, useRoomStore } from '@store';
 // SERVICES
-import { resetRoomState, updateRoomState } from '@services';
+import { updateRoomState } from '@services';
 // UTILS
 import { logger } from '@utils';
 import { getOpponent } from './utils';
 // CONSTANTS
-import { EMPTY_SEATS, INITIAL_GAME_STATE, PLAYERS, PLAYFIELD_SIZE } from './constants';
+import { DEFAULT_COLORS, EMPTY_SEATS, INITIAL_BOARD_STATE, PLAYERS, PLAYFIELD_SIZE } from './constants';
 // TYPES
-import type { GameState, Player, Players, Position, Wall } from './types';
+import type { GameState, PawnColor, Player, Players, Position, Wall } from './types';
 
 type QuoridorView = GameState & {
   roomId: string | null;
@@ -17,8 +17,11 @@ type QuoridorView = GameState & {
   names: Players;
 };
 
+const FALLBACK_STATE: GameState = { ...INITIAL_BOARD_STATE, colors: DEFAULT_COLORS };
+
 const toView = ({ roomId, seat, room }: RoomStore): QuoridorView => ({
-  ...((room?.state as GameState | undefined) ?? INITIAL_GAME_STATE),
+  ...FALLBACK_STATE,
+  ...(room?.state as Partial<GameState> | undefined),
   roomId,
   player: (seat as Player | null) ?? PLAYERS.PLAYER_1,
   players: (room?.players as Players | undefined) ?? EMPTY_SEATS,
@@ -76,5 +79,16 @@ export const restartGame = async () => {
     return;
   }
 
-  await resetRoomState(roomId, INITIAL_GAME_STATE);
+  await updateRoomState<GameState>(roomId, INITIAL_BOARD_STATE);
+};
+
+export const pickColor = async (color: PawnColor) => {
+  const { roomId, player, colors } = getView();
+
+  if (!roomId) {
+    logger.error('Room id is not provided');
+    return;
+  }
+
+  await updateRoomState<GameState>(roomId, { colors: { ...colors, [player]: color } });
 };

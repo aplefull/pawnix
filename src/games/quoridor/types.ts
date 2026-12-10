@@ -1,5 +1,5 @@
 // CONSTANTS
-import type { PLAYERS } from './constants';
+import type { PAWN_COLORS, PLAYERS } from './constants';
 
 export type Position = {
   row: number;
@@ -16,7 +16,11 @@ export type Wall = Position & {
 
 export type Players = Record<Player, string | null>;
 
-export type GameState = {
+export type PawnColor = (typeof PAWN_COLORS)[number];
+
+export type PawnColors = Record<Player, PawnColor | null>;
+
+export type BoardState = {
   walls: Wall[];
   playerOnePos: Position;
   playerTwoPos: Position;
@@ -24,4 +28,8 @@ export type GameState = {
   playerTwoWallsLeft: number;
   turn: Player;
   winner: Player | null;
+};
+
+export type GameState = BoardState & {
+  colors: PawnColors;
 };
